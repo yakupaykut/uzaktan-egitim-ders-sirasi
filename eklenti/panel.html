@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ders Sırası</title>
+    <link rel="stylesheet" href="panel.css" />
+    <script src="routes.js" defer></script>
+    <script src="panel.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <img src="icons/48.png" width="38" height="38" alt="" />
+      <div>
+        <div class="brand">Aykut Bilişim Teknolojileri</div>
+        <h1>Ders Sırası</h1>
+      </div>
+    </header>
+    <main>
+      <section class="overview">
+        <h2>İzleme durumu</h2>
+        <p id="total"></p>
+        <progress id="progress" value="0" max="1" aria-label="Tamamlanan videolar"></progress>
+        <div class="counts">
+          <span><i class="dot done"></i><b id="done">0</b> tamamlandı</span
+          ><span><i class="dot"></i><b id="left">0</b> kalan</span>
+        </div>
+        <small id="coverage" hidden></small>
+      </section>
+      <p id="note" role="status"></p>
+      <div id="actions">
+        <label id="joinOption" hidden
+          ><input id="includeDetails" type="checkbox" /> Yeni sırada katılım gereken eğitimlere de
+          katıl</label
+        >
+        <button id="mainAction" class="primary">Sırayla izlemeye başla</button
+        ><button id="fresh" hidden>Bu katalogdan yeni sıra oluştur</button>
+      </div>
+      <details class="gemini">
+        <summary>Soru yanıtlama · Gemini <small id="aiState"></small></summary>
+        <p>
+          Etkinleştirildiğinde izleme ekranındaki soru ve seçenekler Google’a gönderilir. Eklenti yanıtı
+          seçer ve gönderir.
+        </p>
+        <p>
+          Ücretsiz kullanım için Free Tier projenizin anahtarını kullanın. Ücretli projelerde kullanım
+          ücretlendirilebilir.
+        </p>
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer"
+          >Google AI Studio’da anahtar al</a
+        >
+        <form id="aiForm">
+          <label for="aiKey">Bu Chrome oturumu için API anahtarı</label>
+          <input id="aiKey" type="password" autocomplete="off" spellcheck="false" required />
+          <button type="submit" id="aiEnable">Otomatik yanıtı aç</button>
+        </form>
+        <button type="button" id="aiDisable" hidden>Kapat ve anahtarı sil</button>
+        <p id="aiMessage" role="status"></p>
+      </details>
+      <section class="queue">
+        <h2>Eğitim sırası</h2>
+        <div class="filters" aria-label="Video durumu">
+          <button data-filter="all" aria-pressed="true">Tümü</button
+          ><button data-filter="left" aria-pressed="false">Kalan</button
+          ><button data-filter="done" aria-pressed="false">Tamamlanan</button>
+        </div>
+        <div id="courses"></div>
+      </section>
+    </main>
+  </body>
+</html>

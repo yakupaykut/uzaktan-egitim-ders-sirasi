@@ -1,0 +1,95 @@
+Ders Sırası
+Aykut Bilişim Teknolojileri • Sürüm 1.1.6
+
+Chrome'a ekleme
+
+1. Proje klasörünü kullanıyorsanız “eklenti” klasörü kuruluma hazırdır.
+   ZIP paketini aldıysanız kalıcı bir klasöre çıkarın.
+2. Chrome'un adres çubuğuna chrome://extensions yazın.
+3. “Geliştirici modu”nu açın ve “Paketlenmemiş öğe yükle”yi seçin.
+4. İçinde manifest.json bulunan klasörü seçin. Klasörü kurulumdan sonra
+   aynı yerde tutun.
+5. Açık eğitim kataloğu sekmesini bir kez yenileyin. Chrome'un yapboz
+   simgesinden “Ders Sırası”nı açabilirsiniz.
+
+Mevcut kurulumu güncelleme
+
+Projede bulunan “eklenti” klasörünü yüklediyseniz bir bölüm arasında
+chrome://extensions sayfasında Ders Sırası kartındaki yenile simgesine
+basın. Ayrı bir klasörden kurduysanız önce yeni ZIP içeriğini kurulu
+klasöre çıkarın. Ders sekmesini yenileyip panelden “Sıraya devam et”i
+seçin. Aynı klasörden güncellediğinizde kayıtlı izleme sıranız korunur.
+
+Kullanım
+
+Uzaktan Eğitim Kapısı'nda oturum açın ve eğitim kataloğuna gidin.
+İsterseniz portalın filtrelerini uygulayın. Başlamak istediğiniz katalog
+sayfasında eklentiyi açıp “Sırayla izlemeye başla”ya basın.
+
+Sıra, katalogdaki doğrudan SCORM, ScormV2 ve Video bağlantılarını izler.
+Aynı eğitim bir kez eklenir. Sayfadaki sıra bittiğinde portalın bir sonraki
+katalog sayfasına geçilir. Ayrıntı sayfasında “Eğitime Katıl” sunan
+eğitimlere de otomatik katılmak isterseniz sırayı oluşturmadan önce
+“Yeni sırada katılım gereken eğitimlere de katıl” kutusunu işaretleyin.
+Bu seçim, o sıranın sonraki katalog sayfaları için de geçerlidir.
+
+Standart oynatıcıda portalın konu listesi, Storyline SCORM oynatıcısında
+slayt menüsü izlenir. Sıra açıkken video veya slayt kendiliğinden başlamazsa
+eklenti oynatmayı aralıklı olarak yeniden dener. SCORM slaytındaki video
+durduğunda satırda “Bekliyor” görünür. Eklenti slayt oynatıcısını
+duraklatıp sürdürür. Video süresi ilerlediğinde satır “İzleniyor” olur.
+Chrome ilk oynatmayı engellerse oynatıcıda “Oynat”
+veya “Kursu Başlat”a basın. Yarım kalan ders yeniden açıldığında oynatıcının
+kaldığınız yerden sürdürme penceresinde eklenti “Devam”ı seçer.
+Sonraki konunun kilidini portal açar. “Ziyaret edildi” işareti,
+oynatıcının bölümü daha önce açtığını gösterir. Eklenti bölümün bitişini
+veya kilitli sonraki slayda doğal geçişi gözlediğinde tamamlanma kaydı alır.
+
+Eğitim adını açarak bölümlerin durumunu görebilir, “Kalan” ve “Tamamlanan”
+düğmeleriyle listeyi süzebilirsiniz. Toplam bölüm sayısı, eğitimler açılıp
+konu listeleri okundukça artar. Panel, bölüm sayısı henüz bilinmeyen
+eğitimleri ayrıca belirtir. “Kalan” sayısı, listesi okunmuş bölümlerden
+bitişi doğrulanmayı bekleyenleri içerir. Ziyaret edilen ve o anda izlenen
+bölümler de bitiş kaydı alana kadar bu sayıdadır.
+“Sırayı durdur” ile ara verin. Aynı ders
+sekmesinde veya katalogda “Sıraya devam et”i kullanın. “Bu katalogdan yeni
+sıra oluştur” güncel filtreyi kullanır ve önceki bölüm kayıtlarını korur.
+
+İzleme ekranındaki soruları Gemini ile yanıtlama
+
+1. Google AI Studio’dan Free Tier bir projeye ait API anahtarı alın.
+   https://aistudio.google.com/apikey
+2. Panelde “Soru yanıtlama · Gemini”yi açın, anahtarınızı girin ve
+   “Otomatik yanıtı aç”a basın. Chrome sorarsa Google API bağlantısına
+   izin verin. Bu ayarı açık bir soruda da etkinleştirebilirsiniz.
+3. Sıra çalışırken eklenti, okuyabildiği tek seçimli sorunun metnini ve
+   seçeneklerini Google’a gönderir. Gemini bir seçenek belirlerse oynatıcıda
+   seçimi işaretler, doğrular ve “Gönder”e basar. Model yanlış yanıt verebilir.
+   Kota, bağlantı veya okuma sorunu olursa panelden durumu görebilir ve
+   soruyu kendiniz yanıtlayabilirsiniz. Sıra çalışırken yanıtı siz de
+   gönderseniz eklenti sonuç penceresinde veya doğrudan slayt üzerinde
+   görünen “Devam” ya da “Devam Ediniz” düğmesine basar.
+
+Anahtar yalnızca bu Chrome oturumunun eklenti belleğinde saklanır.
+“Kapat ve anahtarı sil” otomatik yanıtı kapatır. Google ücretsiz katmanda
+içeriği ürün geliştirmede kullanabilir. Ücretli bir projeye bağlı anahtarın
+faturalandırması Google hesabınıza bağlıdır.
+https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite
+
+İzleme kaydı
+
+Eklenti, video bitişlerini ve SCORM slaytlarının sonuna ulaşılmasını bu
+Chrome profilinde saklar. Standart konu listesinde portalın açıkça
+tamamlandı olarak işaretlediği bölümler de listeye yansır. Resmî eğitim
+ve sertifika durumu, portalın kendi katılım ve sınav kayıtlarına bağlıdır.
+Kayıt anahtarı portalda görünen kullanıcı adından cihazda türetilir.
+Eklenti geliştiriciye veri göndermez. Eklentiyi kaldırmak yerel kaydı siler.
+
+Chrome Web Mağazası dağıtımı
+
+Ders-Sirasi-1.1.6.zip, kökünde manifest.json bulunan dağıtım paketidir.
+Son kullanıcıya “Chrome'a ekle” bağlantısı sunmak için yayıncı hesabından
+paketi yükleyin, mağaza tanıtımı ve gizlilik beyanını tamamlayıp incelemeye
+gönderin. Onay ve yayın sonrasında oluşan mağaza bağlantısını paylaşın.
+
+https://developer.chrome.com/docs/extensions/how-to/distribute

@@ -1,0 +1,20 @@
+# Yerel ayarlar ve kimlik bilgileri
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.npmrc
+
+# Test bağımlılıkları ve çıktıları
+node_modules/
+playwright-report/
+test-results/
+npm-debug.log*
+
+# Dağıtım paketleri
+/Ders-Sirasi-*.zip
+
+# İşletim sistemi dosyaları
+.DS_Store
+Thumbs.db

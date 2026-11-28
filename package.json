@@ -1,0 +1,16 @@
+{
+  "name": "ders-sirasi",
+  "version": "1.1.6",
+  "private": true,
+  "description": "Ders Sırası Chrome eklentisinin tarayıcı testleri",
+  "author": "Aykut Bilişim Teknolojileri",
+  "scripts": {
+    "test": "node tests/akisi-dogrula.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}
