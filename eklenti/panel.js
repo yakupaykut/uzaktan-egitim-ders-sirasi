@@ -6,7 +6,8 @@ let state,
   rendered,
   tabId,
   catalogOpen,
-  resumeHere;
+  resumeHere,
+  catalogInitialized = false;
 const call = async (m) => {
   const reply = await chrome.runtime.sendMessage(m);
   if (reply.error) throw Error(reply.error);
@@ -89,6 +90,10 @@ async function refresh() {
   const visited = lessons.filter((l) => !l.done && l.visited).length;
   const firstPending = Portal.nextCourse(data);
   const unfinished = !!(firstPending || data.nextPage);
+  if (!catalogInitialized) {
+    $('#catalogUrl').value = (unfinished && data.catalogUrl) || '';
+    catalogInitialized = true;
+  }
   const skipped = data.skipped || [];
   resumeHere = data.catalogVersion === 2 && !data.nextPage && !!route?.id && route.id === firstPending;
   const unknown = courses.filter((c) => !c.lessons.length).length;
@@ -119,19 +124,32 @@ async function refresh() {
           : 'Sıradaki tüm bölümler tamamlandı.'
         : data.pageUrl
           ? 'Listeler tarandı. Sıraya alınacak eğitim bulunamadı.'
-          : 'Başlamak için eğitim kataloğunu açın.');
+          : 'Bir katalog bağlantısı girin veya eğitim kataloğunu açın.');
   $('#note').classList.toggle('error', !!problem);
+  renderActions();
+  renderList(courses, run, skipped);
+}
+function renderActions() {
+  if (!state) return;
+  const { run, data } = state;
+  const raw = $('#catalogUrl').value.trim();
+  const sameSource = raw
+    ? !!data.catalogUrl && Portal.catalogUrl(raw) === data.catalogUrl
+    : !data.catalogUrl;
+  const resume = sameSource && !!(Portal.nextCourse(data) || data.nextPage);
+  const canStart = catalogOpen || !!raw || !!data.catalogUrl || (resumeHere && resume);
   $('#mainAction').textContent = run
     ? 'Sırayı durdur'
-    : !(catalogOpen || resumeHere)
+    : !canStart
       ? 'Eğitim kataloğunu aç'
-      : unfinished
+      : resume
         ? 'Sıraya devam et'
         : 'Sırayla izlemeye başla';
-  $('#mainAction').dataset.resume = String(unfinished);
-  $('#fresh').hidden = !!run || !unfinished || !catalogOpen;
-  $('#joinOption').hidden = !!run || !catalogOpen;
-  renderList(courses, run, skipped);
+  $('#mainAction').dataset.resume = String(resume);
+  $('#mainAction').dataset.openCatalog = String(!canStart);
+  $('#fresh').hidden = !!run || !resume || !(catalogOpen || raw);
+  $('#joinOption').hidden = !!run || !(catalogOpen || raw);
+  $('#catalogOption').hidden = !!run;
 }
 async function act(fresh) {
   if (task) return;
@@ -140,17 +158,22 @@ async function act(fresh) {
   $('#mainAction').disabled = $('#fresh').disabled = true;
   try {
     if (state?.run) await call({ type: 'stop' });
-    else if (!catalogOpen && !resumeHere) {
+    else if ($('#mainAction').dataset.openCatalog === 'true') {
       const tabs = await chrome.tabs.query({ url: Portal.origin + '/*', currentWindow: true });
       const catalog =
         tabs.find((t) => Portal.parse(t.url)?.recommended) ||
-        tabs.find((t) => Portal.parse(t.url)?.type === 'catalog');
+        tabs.find((t) => {
+          const r = Portal.parse(t.url);
+          return r?.type === 'catalog' && !r.program;
+        });
       if (catalog) await chrome.tabs.update(catalog.id, { active: true });
       else await chrome.tabs.create({ url: Portal.recommended });
     } else
       await call({
         type: 'start',
         tab: tabId,
+        catalogUrl: $('#catalogUrl').value.trim(),
+        resumeHere,
         includeDetails: $('#includeDetails').checked,
         resume: !fresh && $('#mainAction').dataset.resume === 'true',
       });
@@ -162,6 +185,13 @@ async function act(fresh) {
     await refresh();
   }
 }
+$('#catalogUrl').oninput = () => {
+  catalogInitialized = true;
+  renderActions();
+};
+$('#catalogUrl').onkeydown = (event) => {
+  if (event.key === 'Enter') act(false);
+};
 $('#mainAction').onclick = () => act(false);
 $('#fresh').onclick = () => act(true);
 $('#aiForm').onsubmit = async (event) => {

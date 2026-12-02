@@ -1,5 +1,5 @@
 Ders Sırası
-Aykut Bilişim Teknolojileri • Sürüm 1.2.0
+Aykut Bilişim Teknolojileri • Sürüm 1.3.0
 
 Chrome'a ekleme
 
@@ -26,7 +26,14 @@ Uzaktan Eğitim Kapısı’nda oturum açın. “Size Özel” sayfasında veya 
 eğitim kataloğunda paneli açıp “Sırayla izlemeye başla”ya basın.
 https://uzaktanegitimkapisi.gov.tr/Aioneri/size-ozel
 
-Eklenti önce önerilerin, ardından genel kataloğun tüm sayfalarını okur.
+Tek bir listeyi izlemek için paneldeki “Katalog bağlantısı (isteğe bağlı)”
+alanına program veya katalog adresini yapıştırın. Örnek program adresi
+https://uzaktanegitimkapisi.gov.tr/Program/Grup/57
+“Sırayla izlemeye başla”ya bastığınızda yalnızca o listedeki eğitimler
+sıraya girer. Başka bir listeye geçmek için sırayı durdurup bağlantıyı
+değiştirin. Önceki bölüm kayıtları korunur.
+
+Alan boşken eklenti önce önerilerin, ardından genel kataloğun tüm sayfalarını okur.
 Panel taranan listeyi ve sayfa numarasını gösterir. Tarama bitince önce
 önerilen eğitimler, ardından genel katalogdakiler oynatılır. İki listede
 yer alan eğitim sıraya bir kez girer. Portalda sertifikası veya “Eğitime
@@ -89,7 +96,7 @@ Eklenti geliştiriciye veri göndermez. Eklentiyi kaldırmak yerel kaydı siler.
 
 Chrome Web Mağazası dağıtımı
 
-Ders-Sirasi-1.2.0.zip, kökünde manifest.json bulunan dağıtım paketidir.
+Ders-Sirasi-1.3.0.zip, kökünde manifest.json bulunan dağıtım paketidir.
 Son kullanıcıya “Chrome'a ekle” bağlantısı sunmak için yayıncı hesabından
 paketi yükleyin, mağaza tanıtımı ve gizlilik beyanını tamamlayıp incelemeye
 gönderin. Onay ve yayın sonrasında oluşan mağaza bağlantısını paylaşın.

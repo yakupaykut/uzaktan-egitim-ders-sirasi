@@ -74,12 +74,13 @@ async function answerQuestion(m, sender) {
   return { index };
 }
 
-function beginCatalog(data, route, includeDetails) {
+function beginCatalog(data, route, includeDetails, catalogUrl) {
   data.includeDetails = includeDetails;
-  data.generalStart = route.recommended ? Portal.general : Portal.firstPage(route);
+  data.catalogUrl = catalogUrl;
+  data.generalStart = route.recommended || route.program ? Portal.general : Portal.firstPage(route);
   data.queue = [];
   data.skipped = [];
-  data.nextPage = route.recommended ? Portal.firstPage(route) : Portal.recommended;
+  data.nextPage = catalogUrl || (route.recommended ? Portal.firstPage(route) : Portal.recommended);
   data.pageUrl = null;
   data.catalogVersion = 2;
 }
@@ -116,13 +117,20 @@ function addPage(data, catalog) {
     } else if (Portal.parse(c.url)?.type === 'detay' && route.type !== 'detay') c.url = route.url;
   }
   data.pageUrl = catalog.url;
-  const next = Portal.parse(catalog.nextPage);
+  const candidates = catalog.nextPages || [catalog.nextPage];
   data.nextPage =
-    next?.type === 'catalog' && next.recommended === page.recommended && next.page === page.page + 1
-      ? next.url
-      : page.recommended
-        ? data.generalStart
-        : null;
+    candidates.map((url) => Portal.nextPageUrl(page, url, data.catalogUrl)).find(Boolean) ||
+    (page.recommended && !data.catalogUrl ? data.generalStart : null);
+}
+
+async function openTarget(run) {
+  await session.set({ run });
+  try {
+    await chrome.tabs.update(run.tab, { url: run.target });
+  } catch (err) {
+    await session.remove('run');
+    throw err;
+  }
 }
 
 async function navigate(run, data) {
@@ -132,25 +140,36 @@ async function navigate(run, data) {
     await session.remove('run');
     return;
   }
+  const page = Portal.parse(target);
+  const listName = data.catalogUrl ? 'Seçilen katalog' : page.recommended ? 'Size Özel' : 'Genel katalog';
   Object.assign(run, {
     id: id || null,
     target,
-    note: id
-      ? 'Eğitim açılıyor…'
-      : (Portal.parse(target).recommended ? 'Size Özel' : 'Genel katalog') +
-        ' · ' +
-        Portal.parse(target).page +
-        '. sayfa okunuyor…',
+    note: id ? 'Eğitim açılıyor…' : listName + ' · ' + page.page + '. sayfa okunuyor…',
     includeDetails: !!(data.includeDetails || (id && data.courses[id].recommended)),
     active: null,
   });
-  await session.set({ run });
-  try {
-    await chrome.tabs.update(run.tab, { url: target });
-  } catch (err) {
-    await session.remove('run');
-    throw err;
+  await openTarget(run);
+}
+
+async function startCatalog(tab, catalog, options) {
+  if (!catalog?.account) throw Error('Katalogda oturum açtığınızdan emin olun.');
+  const data = await load(catalog.account);
+  const resume =
+    options.resume && data.catalogVersion === 2 && (data.catalogUrl || null) === options.catalogUrl;
+  if (!resume || !data.nextPage) {
+    const savedRoute = resume && data.generalStart && Portal.parse(data.generalStart);
+    beginCatalog(
+      data,
+      savedRoute || Portal.parse(catalog.url),
+      resume ? data.includeDetails : options.includeDetails,
+      options.catalogUrl,
+    );
   }
+  if (catalog.url === data.nextPage) addPage(data, catalog);
+  await save(catalog.account, data);
+  await local.set({ lastAccount: catalog.account });
+  await navigate({ tab, account: catalog.account, token: crypto.randomUUID() }, data);
 }
 
 async function handle(m, sender) {
@@ -188,11 +207,18 @@ async function handle(m, sender) {
     if (m.type !== 'start' || run) return {};
     const current = await chrome.tabs.get(m.tab);
     const route = Portal.parse(current.url);
-    if (route?.id && m.resume) {
+    const catalogUrl = Portal.catalogUrl(m.catalogUrl);
+    if (m.catalogUrl && !catalogUrl)
+      throw Error('Uzaktan Eğitim Kapısı’na ait bir katalog veya program listesi bağlantısı girin.');
+    const options = { catalogUrl, resume: !!m.resume, includeDetails: !!m.includeDetails };
+    if (route?.id && m.resume && m.resumeHere !== false) {
       const account = await chrome.tabs.sendMessage(m.tab, { type: 'account' }, { frameId: 0 });
       const data = await load(account);
       const id = Portal.nextCourse(data);
-      if (!account || id !== route.id || data.nextPage || data.catalogVersion !== 2)
+      if (
+        !account || id !== route.id || data.nextPage || data.catalogVersion !== 2 ||
+        (data.catalogUrl || null) !== catalogUrl
+      )
         throw Error('Kayıtlı sıraya eğitim kataloğundan devam edebilirsiniz.');
       run = {
         tab: m.tab,
@@ -217,40 +243,42 @@ async function handle(m, sender) {
       }
       return {};
     }
-    if (route?.type !== 'catalog') throw Error('Başlatmak için eğitim kataloğunu açın.');
+    if (route?.type !== 'catalog' || (catalogUrl && route.url !== catalogUrl)) {
+      // A popup closes when Chrome opens a tab. The worker owns the pending start
+      // until the destination catalog reports its signed-in account.
+      const tab = route ? current : await chrome.tabs.create({ url: 'about:blank' });
+      await openTarget({
+        tab: tab.id,
+        target: catalogUrl || Portal.recommended,
+        options,
+        note: 'Eğitim kataloğu açılıyor…',
+      });
+      return {};
+    }
     const catalog = await chrome.tabs
       .sendMessage(m.tab, { type: 'catalog' }, { frameId: 0 })
       .catch(() => {
         throw Error('Eklentinin sayfaya bağlanması için kataloğu bir kez yenileyin.');
       });
-    if (!catalog?.account) throw Error('Katalogda oturum açtığınızdan emin olun.');
-    const data = await load(catalog.account);
-    // Resume an interrupted scan at its saved page. On playback resume, refresh
-    // both lists so a course finished outside the extension can be removed.
-    if (!m.resume || data.catalogVersion !== 2 || !data.nextPage) {
-      const savedRoute = m.resume && data.generalStart && Portal.parse(data.generalStart);
-      beginCatalog(
-        data,
-        savedRoute || route,
-        m.resume && data.catalogVersion === 2 ? data.includeDetails : !!m.includeDetails,
-      );
-    }
-    if (catalog.url === data.nextPage) addPage(data, catalog);
-    await save(catalog.account, data);
-    await local.set({ lastAccount: catalog.account });
-    await navigate(
-      {
-        tab: m.tab,
-        account: catalog.account,
-        token: crypto.randomUUID(),
-        includeDetails: !!data.includeDetails,
-      },
-      data,
-    );
+    await startCatalog(m.tab, catalog, options);
     return {};
   }
   if (!run || sender.tab?.id !== run.tab || sender.frameId !== 0) return {};
   const route = Portal.parse(sender.url);
+  if (run.options) {
+    if (
+      m.type === 'hello' && route?.type === 'catalog' &&
+      route.url === run.target && m.catalog?.url === run.target
+    ) {
+      try {
+        await startCatalog(run.tab, m.catalog, run.options);
+      } catch (err) {
+        await session.remove('run');
+        throw err;
+      }
+    }
+    return {};
+  }
   if (!route || m.account !== run.account) {
     await session.remove('run');
     return {};

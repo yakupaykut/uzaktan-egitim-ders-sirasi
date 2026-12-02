@@ -12,9 +12,9 @@
     return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('');
   })();
 
-  function completionIds(root) {
+  function completionIds(root, selector = 'a[href]') {
     const ids = new Set();
-    for (const link of root.querySelectorAll('a[href]')) {
+    for (const link of root.querySelectorAll(selector)) {
       if (link.origin !== Portal.origin) continue;
       const certificate = /^\/bilgilerim\/certegt\/([\da-f-]{36})\/?$/i.exec(link.pathname);
       if (certificate) ids.add(certificate[1].toLowerCase());
@@ -24,16 +24,16 @@
   const replayLabel = (text) => clean(text).toLocaleLowerCase('tr').includes('eğitime tekrar katıl');
   async function catalog() {
     const courses = [];
-    const completed = completionIds(document);
-    let nextPage = null;
+    const completed = completionIds(document, route.program ? '.ProgEgitimListe a[href]' : 'a[href]');
+    const nextPages = new Set();
     for (const a of list('a[href]')) {
       if (a.getAttribute('href').startsWith('#')) continue;
       const r = Portal.parse(a.href);
-      if (r?.type === 'catalog' && r.recommended === route.recommended && r.page === route.page + 1)
-        nextPage ||= r.url;
+      if (r?.type === 'catalog' && r.page === route.page + 1) nextPages.add(r.url);
+      const card = route.program ? a.closest('.ProgEgitimListe') : a.closest('.EgitimListe,li,article');
+      if (route.program && !card) continue;
       if (!r?.id || r.topic) continue;
       if (!a.getClientRects().length) continue;
-      const card = a.closest('.EgitimListe,li,article');
       const cardText = clean(card?.textContent || a.textContent).toLocaleLowerCase('tr');
       if (
         replayLabel(cardText) ||
@@ -49,7 +49,7 @@
       const title = clean(field?.title || field?.textContent || a.title || a.textContent);
       courses.push({ id: r.id, url: a.href, title: title || 'Eğitim ' + (courses.length + 1) });
     }
-    return { courses, completed: [...completed], nextPage, url: route.url, account: await account };
+    return { courses, completed: [...completed], nextPages: [...nextPages], url: route.url, account: await account };
   }
 
   let token,

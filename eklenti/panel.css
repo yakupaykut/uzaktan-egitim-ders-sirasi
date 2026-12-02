@@ -231,6 +231,15 @@ li small {
   gap: 6px;
   margin-top: 8px;
 }
+#catalogOption:not([hidden]) {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+#catalogOption label {
+  font-weight: 600;
+}
+#catalogUrl,
 #aiKey {
   min-width: 0;
   padding: 8px;

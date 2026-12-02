@@ -29,8 +29,14 @@
       </section>
       <p id="note" role="status"></p>
       <div id="actions">
+        <div id="catalogOption">
+          <label for="catalogUrl">Katalog bağlantısı (isteğe bağlı)</label>
+          <input id="catalogUrl" type="url" placeholder="https://uzaktanegitimkapisi.gov.tr/Program/Grup/57"
+            aria-describedby="catalogHelp" autocomplete="off" spellcheck="false" />
+          <small id="catalogHelp">Boş bırakırsanız önce Size Özel, ardından genel katalog taranır.</small>
+        </div>
         <label id="joinOption" hidden
-          ><input id="includeDetails" type="checkbox" checked /> Genel katalogda katılım gereken
+          ><input id="includeDetails" type="checkbox" checked /> Katalogda katılım gereken
           eğitimleri de ekle</label
         >
         <button id="mainAction" class="primary">Sırayla izlemeye başla</button

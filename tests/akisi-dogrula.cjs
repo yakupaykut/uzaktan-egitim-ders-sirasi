@@ -560,6 +560,85 @@ async function main() {
     console.log(
       'OK • görünmeyen video, soru açılırken biten film, eksik/yinelenen menü, bilinmeyen eğitim ve kalıcı sayaç',
     );
+
+    const group = portal + '/Program/Grup/57';
+    const secondGroup = portal + '/Program/Grup/58';
+    const groupVideo = '/Egitimler/video?Uniq=80000000-0000-4000-8000-000000000008';
+    const groupDetail = '/Egitimler/Detay?Uniq=90000000-0000-4000-8000-000000000009';
+    const programPages = [];
+    function card(link, title) {
+      return '<li><div class="ProgEgitimListe"><div class="EgitimListeText">' + title +
+        '</div><a href="' + link + '">Aç</a></div></li>';
+    }
+    await context.route(portal + '/Program/Grup/**', (request) => {
+      const url = new URL(request.request().url());
+      programPages.push(url.href);
+      let body = user;
+      if (url.pathname.endsWith('/57')) {
+        body += card(groupVideo, 'Program videosu') + card(film, 'Tamamlanmış video');
+        body += '<aside><a href="' + unknownCourse + '">Başka eğitim</a></aside>';
+        body += url.searchParams.has('sayfa')
+          ? card(groupDetail, 'Program ayrıntısı')
+          : '<a href="/egitimler?sayfa=2">Genel</a><a href="/Program/Grup/58?sayfa=2">Başka grup</a>' +
+            '<a href="?alan=diger&sayfa=2">Başka filtre</a><a href="?sayfa=2">2</a>';
+      } else body += card(film, 'Tamamlanmış video');
+      return request.fulfill({ contentType: 'text/html; charset=utf-8', body });
+    });
+    await context.route(portal + groupVideo, (request) =>
+      request.fulfill({ contentType: 'text/html; charset=utf-8', body: user }));
+    async function enterCatalog(value) {
+      await panel.locator('#catalogUrl').evaluate((input, url) => {
+        input.value = url;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }, value);
+    }
+    await page.goto('about:blank');
+    await page.bringToFront();
+    await panel.locator('[data-filter=all]').evaluate((b) => b.click());
+    await enterCatalog(portal + film);
+    await clickMain('Sırayla izlemeye başla');
+    await panel.locator('#note.error').waitFor();
+    assert.equal(programPages.length, 0);
+    const generalBeforeProgram = catalogPages.length;
+    await enterCatalog(group + '?alan=isg&sayfa=4');
+    const opened = context.waitForEvent('page');
+    await clickMain('Sırayla izlemeye başla');
+    const programTab = await opened;
+    await programTab.waitForURL(portal + groupVideo);
+    assert.equal(page.url(), 'about:blank');
+    assert.deepEqual(programPages, [group + '?alan=isg', group + '?sayfa=2&alan=isg']);
+    assert.equal(catalogPages.length, generalBeforeProgram);
+    await panel.evaluate(() => refresh());
+    assert.deepEqual(await panel.locator('#courses summary').allTextContents(), ['Program videosu', 'Program ayrıntısı']);
+    await clickMain('Sırayı durdur');
+    await panel.reload();
+    await programTab.bringToFront();
+    await panel.evaluate(() => refresh());
+    assert.equal(await panel.locator('#catalogUrl').inputValue(), group + '?alan=isg');
+    await clickMain('Sıraya devam et');
+    await clickMain('Sırayı durdur');
+    assert.equal(programPages.length, 2);
+    await enterCatalog(secondGroup);
+    await clickMain('Sırayla izlemeye başla');
+    await programTab.waitForURL(secondGroup);
+    await panel.waitForFunction(() => document.querySelector('#note').textContent.includes('eğitim bulunamadı'));
+    assert.equal(catalogPages.length, generalBeforeProgram);
+    assert.equal(await panel.locator('#courses summary').count(), 0);
+    await enterCatalog('');
+    await clickMain('Sırayla izlemeye başla');
+    await programTab.waitForURL('**/egitimlerim?sayfa=3');
+    await panel.waitForFunction(() => document.querySelector('#note').textContent.includes('eğitim bulunamadı'));
+    assert.deepEqual(catalogPages.slice(generalBeforeProgram), [
+      '/Aioneri/size-ozel:1', '/Aioneri/size-ozel:2', '/egitimler:1', '/egitimlerim:2', '/egitimlerim:3',
+    ]);
+    const beforeRecommended = catalogPages.length;
+    await enterCatalog(portal + '/Aioneri/size-ozel');
+    await clickMain('Sırayla izlemeye başla');
+    await programTab.waitForURL('**/Aioneri/size-ozel?sayfa=2');
+    await panel.waitForFunction(() => document.querySelector('#note').textContent.includes('eğitim bulunamadı'));
+    assert.deepEqual(catalogPages.slice(beforeRecommended), ['/Aioneri/size-ozel:1', '/Aioneri/size-ozel:2']);
+    assert.deepEqual(errors, []);
+    console.log('OK • program bağlantısı, kapsam ve filtreler, durdurup sürdürme, liste değiştirme ve varsayılan sıra');
   } finally {
     await context.close();
   }
