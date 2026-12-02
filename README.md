@@ -11,15 +11,17 @@ Masaüstünde **Chrome 120 veya üzeri** gerekir. Eklenti klasörü doğrudan ta
 3. **Paketlenmemiş öğe yükle** düğmesine basıp projenin içindeki **`eklenti/`** klasörünü seçin. Seçtiğiniz klasörün içinde `manifest.json` bulunmalıdır.
 4. Açık eğitim sekmesini bir kez yenileyin. Chrome’un uzantılar menüsünden **Ders Sırası** panelini açın.
 
-**Sürüm paketinden kurulum.** Elinizde `Ders-Sirasi-1.1.6.zip` varsa paketi çıkarın. Üçüncü adımda, doğrudan içinden çıkan `manifest.json` dosyasının bulunduğu klasörü seçin.
+**Sürüm paketinden kurulum.** Elinizde `Ders-Sirasi-1.2.0.zip` varsa paketi çıkarın. Üçüncü adımda, doğrudan içinden çıkan `manifest.json` dosyasının bulunduğu klasörü seçin.
 
 Güncelleme sırasında kayıtlarınızı korumak için yeni dosyaları kurulu eklentiyle aynı klasöre yerleştirin. İki bölüm arasında `chrome://extensions` sayfasında eklentiyi yeniden yükleyin, ardından eğitim sekmesini yenileyin. [Ayrıntılı kurulum kılavuzu](KURULUM.txt)
 
 ## İlk eğitimi başlatma
 
-1. Portalda oturum açın. Katalogda izlemek istediğiniz eğitimleri filtreleyip sıranın başlayacağı sayfaya gidin. [Eğitim kataloğunu aç](https://uzaktanegitimkapisi.gov.tr/egitimler)
-2. Panelde **Sırayla izlemeye başla** düğmesine basın. Eklenti katalog sırasını izler ve varsa sonraki katalog sayfasına geçer. Katılım gerektiren eğitimleri de eklemek isterseniz başlamadan önce paneldeki katılım seçeneğini işaretleyin.
+1. Portalda oturum açın ve **Size Özel** listesini veya genel eğitim kataloğunu açın. [Size Özel eğitimler](https://uzaktanegitimkapisi.gov.tr/Aioneri/size-ozel) · [Genel katalog](https://uzaktanegitimkapisi.gov.tr/egitimler)
+2. **Sırayla izlemeye başla** düğmesine basın. Panel taranan listeyi ve sayfa numarasını gösterir. Eklenti önce önerilerin, ardından genel kataloğun tüm sayfalarını okur. Genel katalogdan başlatırsanız bağlantıdaki filtreleri koruyarak ilk sayfadan başlar.
 3. Ara vermek için **Sırayı durdur** düğmesine basın. Daha sonra aynı ders sekmesinde veya katalogda **Sıraya devam et** ile devam edin. Yarım kalan bir SCORM dersi kaldığınız yerden sürdürmeyi önerirse eklenti **Devam** seçeneğini kullanır.
+
+İzleme sırasında öncelik **Size Özel** eğitimlerindedir. İki listede bulunan eğitim sıraya bir kez girer. Portalda sertifikası veya “Eğitime Tekrar Katıl” işareti bulunan eğitimler ile eklentide tamamlanan eğitimler yeni sıraya eklenmez. Katılım gerektiren genel eğitimleri dahil etmek için paneldeki kutu varsayılan olarak işaretlidir. Size Özel önerileri kendi ayrıntı sayfalarından da açılabilir.
 
 ## İzleme durumu
 

@@ -161,19 +161,37 @@ async function main() {
   try {
     const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
     const wav = silentWav(4);
+    const completedId = '70000000-0000-4000-8000-000000000007';
+    const catalogPages = [];
     await context.route(/^https?:/, (route) => {
       const url = new URL(route.request().url());
       if (![portal, frameHost].includes(url.origin)) return route.abort();
       let html;
       if (url.pathname === '/clip.wav') return route.fulfill({ contentType: 'audio/wav', body: wav });
-      if (url.pathname === '/egitimler' && url.search) html = catalog(detail, 'Katılım gereken eğitim');
+      if (['/Aioneri/size-ozel', '/egitimler', '/egitimlerim'].includes(url.pathname))
+        catalogPages.push(url.pathname + ':' + (url.searchParams.get('sayfa') || '1'));
+      if (url.pathname === '/Aioneri/size-ozel') {
+        html =
+          url.searchParams.get('sayfa') === '2'
+            ? catalog(film.replace('video', 'Detay'), 'Video eğitimi')
+            : catalog(
+                '/Egitimler/Detay?Uniq=' + completedId,
+                'Önerilen eski eğitim',
+                '<a href="?sayfa=2">2</a>',
+              );
+      } else if (url.pathname === '/egitimler' && url.search)
+        html = catalog(detail, 'Katılım gereken eğitim');
       else if (url.pathname === '/egitimler')
         html = catalog(
-          film,
-          'Video eğitimi',
+          slides,
+          'Etkileşimli eğitim',
           '<a href="' + nextPage + '">2</a><a href="' + detail + '">Ayrıntı</a>',
         );
-      else if (url.pathname === '/egitimlerim') html = catalog(slides, 'Etkileşimli eğitim');
+      else if (url.pathname === '/egitimlerim')
+        html =
+          url.searchParams.get('sayfa') === '3'
+            ? user + '<a href="/bilgilerim/certegt/' + completedId + '">Sertifikayı Görüntüle</a>'
+            : catalog(film, 'Video eğitimi', '<a href="?sayfa=3">3</a>');
       else if (url.pathname === '/Egitimler/Detay')
         html = user + '<a href="' + detail.replace('Detay', 'video') + '">Eğitime Katıl</a>';
       else if (url.pathname === '/Egitimler/video' && url.search === new URL(detail, portal).search)
@@ -211,8 +229,17 @@ async function main() {
       assert.equal(await panel.locator('#mainAction').innerText(), expected);
       await panel.evaluate(() => document.querySelector('#mainAction').click());
     }
+    await panel.locator('#includeDetails').evaluate((e) => (e.checked = false));
     await clickMain('Sırayla izlemeye başla');
     await page.waitForURL('**/Egitimler/video?*');
+    assert.deepEqual(catalogPages.slice(-5), [
+      '/Aioneri/size-ozel:1',
+      '/Aioneri/size-ozel:2',
+      '/egitimler:1',
+      '/egitimlerim:2',
+      '/egitimlerim:3',
+    ]);
+    assert.doesNotMatch(await panel.locator('#courses').innerText(), /Önerilen eski eğitim/);
     await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.1);
     assert.equal(await page.locator('body').getAttribute('data-resumed'), 'yes');
     await clickMain('Sırayı durdur');

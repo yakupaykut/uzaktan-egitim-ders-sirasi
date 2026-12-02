@@ -74,24 +74,60 @@ async function answerQuestion(m, sender) {
   return { index };
 }
 
-function addPage(data, catalog, replace) {
-  if (replace) data.queue = [];
+function beginCatalog(data, route, includeDetails) {
+  data.includeDetails = includeDetails;
+  data.generalStart = route.recommended ? Portal.general : Portal.firstPage(route);
+  data.queue = [];
+  data.skipped = [];
+  data.nextPage = route.recommended ? Portal.firstPage(route) : Portal.recommended;
+  data.pageUrl = null;
+  data.catalogVersion = 2;
+}
+
+function markCourseDone(data, id) {
+  const course = (data.courses[id] ||= { id, lessons: [] });
+  course.portalComplete = true;
+  data.queue = data.queue.filter((key) => key !== id);
+}
+
+function addPage(data, catalog) {
+  const page = Portal.parse(catalog.url);
+  for (const id of catalog.completed || []) {
+    if (/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) markCourseDone(data, id.toLowerCase());
+  }
   for (const item of catalog.courses) {
     const route = Portal.parse(item.url);
-    if (!route?.id || route.topic || (route.type === 'detay' && !data.includeDetails)) continue;
+    if (
+      !route?.id ||
+      route.topic ||
+      (route.type === 'detay' && !page.recommended && !data.includeDetails)
+    )
+      continue;
     const c = (data.courses[route.id] ||= { lessons: [] });
-    Object.assign(c, { id: route.id, title: item.title, url: item.url });
-    if (!data.queue.includes(c.id)) data.queue.push(c.id);
+    if (c.portalComplete || (complete(c) && !c.awaitingExit)) continue;
+    if (!data.queue.includes(route.id)) {
+      Object.assign(c, {
+        id: route.id,
+        title: item.title,
+        url: route.url,
+        recommended: page.recommended,
+      });
+      data.queue.push(c.id);
+    } else if (Portal.parse(c.url)?.type === 'detay' && route.type !== 'detay') c.url = route.url;
   }
   data.pageUrl = catalog.url;
   const next = Portal.parse(catalog.nextPage);
   data.nextPage =
-    next?.type === 'catalog' && next.page > Portal.parse(catalog.url).page ? next.url : null;
+    next?.type === 'catalog' && next.recommended === page.recommended && next.page === page.page + 1
+      ? next.url
+      : page.recommended
+        ? data.generalStart
+        : null;
 }
 
 async function navigate(run, data) {
-  const id = Portal.nextCourse(data);
-  const target = id ? data.courses[id].url : data.nextPage;
+  const id = data.nextPage ? null : Portal.nextCourse(data);
+  const target = data.nextPage || (id && data.courses[id].url);
   if (!target) {
     await session.remove('run');
     return;
@@ -99,7 +135,13 @@ async function navigate(run, data) {
   Object.assign(run, {
     id: id || null,
     target,
-    note: id ? 'Eğitim açılıyor…' : 'Sonraki katalog sayfası açılıyor…',
+    note: id
+      ? 'Eğitim açılıyor…'
+      : (Portal.parse(target).recommended ? 'Size Özel' : 'Genel katalog') +
+        ' · ' +
+        Portal.parse(target).page +
+        '. sayfa okunuyor…',
+    includeDetails: !!(data.includeDetails || (id && data.courses[id].recommended)),
     active: null,
   });
   await session.set({ run });
@@ -150,12 +192,12 @@ async function handle(m, sender) {
       const account = await chrome.tabs.sendMessage(m.tab, { type: 'account' }, { frameId: 0 });
       const data = await load(account);
       const id = Portal.nextCourse(data);
-      if (!account || id !== route.id)
+      if (!account || id !== route.id || data.nextPage || data.catalogVersion !== 2)
         throw Error('Kayıtlı sıraya eğitim kataloğundan devam edebilirsiniz.');
       run = {
         tab: m.tab,
         account,
-        includeDetails: !!data.includeDetails,
+        includeDetails: !!(data.includeDetails || data.courses[id].recommended),
         id,
         target: current.url,
         token: crypto.randomUUID(),
@@ -183,14 +225,17 @@ async function handle(m, sender) {
       });
     if (!catalog?.account) throw Error('Katalogda oturum açtığınızdan emin olun.');
     const data = await load(catalog.account);
-    // Preserve an interrupted queue, including its original filter and pagination.
-    if (!m.resume || !data.queue.length) {
-      data.includeDetails = !!m.includeDetails;
-      data.skipped = [];
-      addPage(data, catalog, true);
+    // Resume an interrupted scan at its saved page. On playback resume, refresh
+    // both lists so a course finished outside the extension can be removed.
+    if (!m.resume || data.catalogVersion !== 2 || !data.nextPage) {
+      const savedRoute = m.resume && data.generalStart && Portal.parse(data.generalStart);
+      beginCatalog(
+        data,
+        savedRoute || route,
+        m.resume && data.catalogVersion === 2 ? data.includeDetails : !!m.includeDetails,
+      );
     }
-    if (!data.queue.length && !data.nextPage)
-      throw Error('Bu görünümde oynatılabilir eğitim bulunamadı.');
+    if (catalog.url === data.nextPage) addPage(data, catalog);
     await save(catalog.account, data);
     await local.set({ lastAccount: catalog.account });
     await navigate(
@@ -213,7 +258,7 @@ async function handle(m, sender) {
   if (m.type === 'hello') {
     if (route.type === 'catalog' && !run.id && route.url === run.target) {
       const data = await load(run.account);
-      addPage(data, m.catalog, false);
+      addPage(data, m.catalog);
       await save(run.account, data);
       await navigate(run, data);
       return {};
@@ -227,6 +272,12 @@ async function handle(m, sender) {
   if (m.type !== 'report' || m.token !== run.token || !run.id || route.id !== run.id) return {};
   const data = await load(run.account);
   const course = data.courses[run.id];
+  if (route.type === 'detay' && m.courseDone) {
+    markCourseDone(data, run.id);
+    await save(run.account, data);
+    await navigate(run, data);
+    return {};
+  }
   if (route.type === 'detay' && run.includeDetails && m.unavailable) {
     data.skipped.push(run.id);
     await save(run.account, data);

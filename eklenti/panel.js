@@ -90,7 +90,7 @@ async function refresh() {
   const firstPending = Portal.nextCourse(data);
   const unfinished = !!(firstPending || data.nextPage);
   const skipped = data.skipped || [];
-  resumeHere = !!route?.id && route.id === firstPending;
+  resumeHere = data.catalogVersion === 2 && !data.nextPage && !!route?.id && route.id === firstPending;
   const unknown = courses.filter((c) => !c.lessons.length).length;
   const partial = unknown > 0 || !!data.nextPage;
   $('#total').textContent =
@@ -117,7 +117,9 @@ async function refresh() {
         ? skipped.length
           ? 'Sıra bitti. Oynatma bağlantısı bulunamayan eğitim sayısı ' + skipped.length + '.'
           : 'Sıradaki tüm bölümler tamamlandı.'
-        : 'Başlamak için eğitim kataloğunu açın.');
+        : data.pageUrl
+          ? 'Listeler tarandı. Sıraya alınacak eğitim bulunamadı.'
+          : 'Başlamak için eğitim kataloğunu açın.');
   $('#note').classList.toggle('error', !!problem);
   $('#mainAction').textContent = run
     ? 'Sırayı durdur'
@@ -140,9 +142,11 @@ async function act(fresh) {
     if (state?.run) await call({ type: 'stop' });
     else if (!catalogOpen && !resumeHere) {
       const tabs = await chrome.tabs.query({ url: Portal.origin + '/*', currentWindow: true });
-      const catalog = tabs.find((t) => Portal.parse(t.url)?.type === 'catalog');
+      const catalog =
+        tabs.find((t) => Portal.parse(t.url)?.recommended) ||
+        tabs.find((t) => Portal.parse(t.url)?.type === 'catalog');
       if (catalog) await chrome.tabs.update(catalog.id, { active: true });
-      else await chrome.tabs.create({ url: Portal.origin + '/egitimler' });
+      else await chrome.tabs.create({ url: Portal.recommended });
     } else
       await call({
         type: 'start',
