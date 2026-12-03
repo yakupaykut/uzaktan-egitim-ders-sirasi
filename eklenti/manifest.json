@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Ders Sırası • Aykut Bilişim Teknolojileri",
   "short_name": "Ders Sırası",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "author": "Aykut Bilişim Teknolojileri",
   "description": "Uzaktan Eğitim Kapısı videolarını sırayla oynatın. Tamamlanan ve kalan dersleri bu Chrome profilinde takip edin.",
   "minimum_chrome_version": "120",

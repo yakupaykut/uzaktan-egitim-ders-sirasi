@@ -145,6 +145,7 @@ button:disabled {
 }
 .filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin: 9px 0 10px;
 }
@@ -161,6 +162,27 @@ button:disabled {
 #courses {
   max-height: 230px;
   overflow: auto;
+}
+.course-row {
+  position: relative;
+}
+.course-row:has(> button) summary {
+  padding-right: 66px;
+  min-height: 25px;
+}
+.course-row > .queue-edit {
+  position: absolute;
+  top: 6px;
+  right: 2px;
+}
+.queue-edit {
+  flex: none;
+  font-size: 12px;
+  padding: 3px 7px;
+}
+#courses li > span {
+  flex: 1;
+  overflow-wrap: anywhere;
 }
 details {
   border-top: 1px solid #dce6e0;

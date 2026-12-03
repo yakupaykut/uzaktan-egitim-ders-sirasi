@@ -35,6 +35,7 @@
     !!PlayerPrompts.feedbackButton();
   let token,
     pending,
+    excluded = [],
     lastContact,
     timer,
     playback,
@@ -83,7 +84,7 @@
   }
   const finished = new Set();
   function finishedSlide(id) {
-    if (!id || finished.has(id)) return;
+    if (!id || excluded.includes(id) || finished.has(id)) return;
     finished.add(id);
     endTime = Date.now();
   }
@@ -147,6 +148,10 @@
     }
     if (maximum > 0 && position >= maximum && active === next && !waitingForInput && !videoPending)
       finishedSlide(next);
+    if (excluded.includes(next)) {
+      active = previousSample = endCandidate = null;
+      return;
+    }
     active = next;
     previousSample = {
       film,
@@ -249,6 +254,15 @@
       Math.abs(Number(bar.max) / 1000 - video.duration) < 1.5
     );
   }
+  function pauseSlide() {
+    const toggle = $('#play-pause');
+    if (enabled(toggle) && offersPause(toggle)) toggle.click();
+    if ($('#slide-window, #slide')) slideVideo()?.pause();
+    else {
+      const videos = [...document.querySelectorAll('video')].filter(visible);
+      if (videos.length === 1) videos[0].pause();
+    }
+  }
   function playbackNote(current) {
     const toggle = $('#play-pause');
     const bar = progress();
@@ -321,8 +335,22 @@
     const launch = $('#mobile-start-button');
     let note = 'Oynatıcının sıradaki slaytı açması bekleniyor.';
     let mediaPlaying = false;
-    const prompt = PlayerPrompts.handle(token);
-    if (prompt) {
+    const removed = excluded.includes(current);
+    const prompt = !removed && PlayerPrompts.handle(token);
+    if (removed) {
+      PlayerPrompts.reset();
+      playback = null;
+      const target = pending?.find((id) => !finished.has(id));
+      const destination = items.find((n) => key(n) === target);
+      pauseSlide();
+      if (destination && enabled(destination) && !destination.matches('.cs-restricted:not(.cs-viewed)'))
+        press(destination);
+      else {
+        const forward = destination && items.indexOf(destination) === items.indexOf(selected) + 1 && forwardControl();
+        if (forward) press(forward);
+        else note = 'Slayt sıradan çıkarıldı. Sıradaki seçili slayt henüz açılamıyor. Çıkarılanlar bölümünden slaytı geri ekleyebilirsiniz.';
+      }
+    } else if (prompt) {
       playback = null;
       note = prompt;
     } else if (enabled(launch)) {
@@ -339,7 +367,9 @@
     ) {
       const destination = items.find((n) => key(n) === pending[0]);
       const ahead = items.indexOf(destination) > items.indexOf(selected);
-      const forward = ahead && forwardControl();
+      const between = ahead ? items.slice(items.indexOf(selected) + 1, items.indexOf(destination)) : [];
+      const crossesExcluded = between.some((n) => excluded.includes(key(n)));
+      const forward = ahead && !crossesExcluded && forwardControl();
       if (forward) press(forward);
       else if (
         destination &&
@@ -347,7 +377,9 @@
         enabled(destination)
       )
         press(destination);
-      else note = 'Oynatıcının sıradaki slaytı açması bekleniyor. Ekrandaki yönergeyi kontrol edin.';
+      else note = crossesExcluded
+        ? 'Sıradaki seçili slayt henüz açılamıyor. Önceki slaytı Çıkarılanlar bölümünden geri ekleyebilirsiniz.'
+        : 'Oynatıcının sıradaki slaytı açması bekleniyor. Ekrandaki yönergeyi kontrol edin.';
     } else {
       note = playbackNote(current);
       mediaPlaying = playback?.video ? playback.isPlaying(playback.video) : null;
@@ -376,8 +408,7 @@
     const msg = event.data;
     if (msg.command === 'stop' && msg.token === token) {
       PlayerPrompts.reset();
-      const toggle = $('#play-pause');
-      if (offersPause(toggle)) toggle.click();
+      pauseSlide();
       token = null;
       clearInterval(timer);
       timer = null;
@@ -391,6 +422,7 @@
     }
     token = msg.token;
     pending = msg.pending;
+    excluded = msg.excluded || [];
     lastContact = Date.now();
     if (!timer) timer = setInterval(sample, 160);
     parent.postMessage({ channel: 'ders-sirasi-story', token, report: report() }, parentOrigin);

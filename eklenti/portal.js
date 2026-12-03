@@ -56,6 +56,8 @@
     timer,
     busy = false,
     pending,
+    excluded = [],
+    selectionVersion = 0,
     lastSignature,
     lastReply;
   let currentVideo,
@@ -161,6 +163,18 @@
     if (!rows.length && video && age() > 3000)
       rows = [{ key: 'video', title: clean($('h2')?.textContent) || 'Eğitim videosu', active: true }];
     const active = rows.find((r) => r.active)?.key;
+    if (excluded.includes(active)) {
+      video?.pause();
+      playback = null;
+      PlayerPrompts.reset();
+      const next = rows.find((r) => r.key === pending?.[0]);
+      if (next?.url) {
+        location.assign(next.url);
+        return;
+      }
+      return { lessons: rows, active, mediaPlaying: false, allowExit: true,
+        note: 'Video sıradan çıkarıldı. Sıradaki seçili konu henüz açılamıyor. Çıkarılanlar bölümünden videoyu geri ekleyebilirsiniz.' };
+    }
     const prompt = PlayerPrompts.handle(token);
     if (prompt || PlayerPrompts.hasChoices()) {
       playback = null;
@@ -215,7 +229,7 @@
       !/^https:\/\/[a-z0-9.-]+\.uzaktanegitimkapisi\.gov\.tr$/.test(origin)
     )
       return;
-    f.contentWindow?.postMessage({ channel: 'ders-sirasi-v1', command, token, pending }, origin);
+    f.contentWindow?.postMessage({ channel: 'ders-sirasi-v1', command, token, pending, excluded }, origin);
   }
   window.addEventListener('message', (event) => {
     if (
@@ -258,6 +272,7 @@
   async function tick() {
     if (busy || !token) return;
     const runToken = token;
+    const version = selectionVersion;
     busy = true;
     try {
       const state =
@@ -284,7 +299,7 @@
       ]);
       if (lastReply?.status === status && Date.now() - lastReply.time < 5000) return;
       const reply = await send(report);
-      if (runToken !== token) return;
+      if (runToken !== token || version !== selectionVersion) return;
       if (!reply?.token) {
         stop(false);
         return;
@@ -292,6 +307,7 @@
       lastSignature = signature;
       lastReply = { status, time: Date.now() };
       pending = reply.pending;
+      excluded = reply.excluded || [];
     } catch {
       if (runToken === token) stop(false);
     } finally {
@@ -334,11 +350,13 @@
       unavailable: document.readyState === 'complete' && age() > 6000,
     };
   }
-  function start(newToken, details) {
+  function start(settings) {
     clearInterval(timer);
-    token = newToken;
-    includeDetails = !!details;
-    pending = lastReply = lastSignature = story = null;
+    token = settings.token;
+    includeDetails = !!settings.includeDetails;
+    pending = settings.pending;
+    excluded = settings.excluded || [];
+    lastReply = lastSignature = story = null;
     playback = null;
     timer = setInterval(tick, 650);
     void tick();
@@ -349,8 +367,17 @@
       return true;
     }
     if (m.type === 'resume') {
-      start(m.token, m.includeDetails);
+      start(m);
       reply({});
+      return;
+    }
+    if (m.type === 'selection' && m.token === token) {
+      selectionVersion++;
+      pending = m.pending;
+      excluded = m.excluded;
+      lastReply = story = null;
+      reply({});
+      void tick();
       return;
     }
     if (m.type === 'catalog' && route.type === 'catalog') {
@@ -369,7 +396,7 @@
       catalog: route.type === 'catalog' ? await catalog() : null,
     });
     if (!reply?.token) return;
-    start(reply.token, reply.includeDetails);
+    start(reply);
   }
   init().catch(() => {});
 })();

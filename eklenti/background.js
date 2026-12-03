@@ -18,6 +18,20 @@ const isPanel = (sender) => sender.url === chrome.runtime.getURL('panel.html');
 const complete = (c) => c.lessons.length > 0 && c.lessons.every((l) => l.done);
 const geminiOrigin = 'https://generativelanguage.googleapis.com/*';
 
+async function panelAccount(run, tab) {
+  if (run?.account) return run.account;
+  if (tab) return chrome.tabs.sendMessage(tab, { type: 'account' }, { frameId: 0 }).catch(() => null);
+  return (await local.get('lastAccount')).lastAccount;
+}
+
+function selection(data, id) {
+  const rule = Portal.exclusions(data)[id];
+  return {
+    excluded: rule?.lessons || [],
+    pending: Portal.selectedLessons(data.courses[id], rule).filter((l) => !l.done).map((l) => l.key),
+  };
+}
+
 function mergeLessons(saved, reported, ended) {
   const rows = new Map();
   const completions = new Set(ended);
@@ -172,6 +186,50 @@ async function startCatalog(tab, catalog, options) {
   await navigate({ tab, account: catalog.account, token: crypto.randomUUID() }, data);
 }
 
+async function editQueue(m, run) {
+  const account = await panelAccount(run, m.portalTab);
+  if (!account || account !== m.account || run?.options)
+    throw Error('Eğitim listesi değişti. Paneli yeniden açın.');
+  const data = await load(account);
+  const course = data.courses[m.id];
+  const restoring = !m.exclude && Portal.exclusions(data)[m.id];
+  if (
+    !course || (!data.queue.includes(m.id) && !restoring) ||
+    (data.catalogUrl || null) !== m.catalogUrl ||
+    (m.lesson != null && !course.lessons.some((l) => l.key === m.lesson))
+  )
+    throw Error('Seçtiğiniz öğe artık bu listede bulunmuyor.');
+  const scopes = (data.exclusions ||= {});
+  const rules = (scopes[data.catalogUrl || 'default'] ||= {});
+  const rule = (rules[m.id] ||= { course: false, lessons: [] });
+  if (m.lesson == null) rule.course = m.exclude;
+  else {
+    const keys = new Set(rule.lessons);
+    if (m.exclude) keys.add(m.lesson);
+    else keys.delete(m.lesson);
+    rule.lessons = [...keys];
+  }
+  if (!rule.course && !rule.lessons.length) delete rules[m.id];
+  if (!Object.keys(rules).length) delete scopes[data.catalogUrl || 'default'];
+  const activeCourse = run?.id === m.id;
+  const selected = Portal.selectedLessons(course, rule);
+  const leavingCurrent = rule.course || rule.lessons.includes(run?.active) ||
+    (course.lessons.length > 0 && !selected.length);
+  if (activeCourse && leavingCurrent) course.awaitingExit = false;
+  else if (activeCourse && selected.length && selected.every((lesson) => lesson.done))
+    course.awaitingExit = true; // Let the current player's final question or feedback finish.
+  await save(account, data);
+  if (!activeCourse) return;
+  if (leavingCurrent && !Portal.needsPlayback(course, rule)) {
+    await chrome.tabs.sendMessage(run.tab, { type: 'stop' }, { frameId: 0 }).catch(() => {});
+    await navigate(run, data);
+  } else {
+    await chrome.tabs.sendMessage(run.tab, {
+      type: 'selection', token: run.token, ...selection(data, m.id),
+    }, { frameId: 0 }).catch(() => {});
+  }
+}
+
 async function handle(m, sender) {
   let run = await lease();
   if (isPanel(sender)) {
@@ -187,17 +245,17 @@ async function handle(m, sender) {
       return {};
     }
     if (m.type === 'view') {
-      let account = run?.account;
-      if (!account && m.portalTab) {
-        account = await chrome.tabs
-          .sendMessage(m.portalTab, { type: 'account' }, { frameId: 0 })
-          .catch(() => null);
-      } else if (!account) account = (await local.get('lastAccount')).lastAccount;
+      const account = await panelAccount(run, m.portalTab);
       return {
+        account,
         run,
         data: account ? await load(account) : empty(),
         geminiEnabled: !!(await session.get('gemini')).gemini,
       };
+    }
+    if (m.type === 'editQueue') {
+      await editQueue(m, run);
+      return {};
     }
     if (m.type === 'stop' && run) {
       await session.remove('run');
@@ -234,7 +292,7 @@ async function handle(m, sender) {
       try {
         await chrome.tabs.sendMessage(
           m.tab,
-          { type: 'resume', token: run.token, includeDetails: run.includeDetails },
+          { type: 'resume', token: run.token, includeDetails: run.includeDetails, ...selection(data, id) },
           { frameId: 0 },
         );
       } catch (err) {
@@ -283,22 +341,25 @@ async function handle(m, sender) {
     await session.remove('run');
     return {};
   }
-  if (m.type === 'hello') {
-    if (route.type === 'catalog' && !run.id && route.url === run.target) {
-      const data = await load(run.account);
-      addPage(data, m.catalog);
-      await save(run.account, data);
-      await navigate(run, data);
-      return {};
-    }
-    if (route.id !== run.id) {
-      await session.remove('run');
-      return {};
-    }
-    return { token: run.token, includeDetails: run.includeDetails };
+  if (m.type === 'hello' && route.type === 'catalog' && !run.id && route.url === run.target) {
+    const data = await load(run.account);
+    addPage(data, m.catalog);
+    await save(run.account, data);
+    await navigate(run, data);
+    return {};
   }
-  if (m.type !== 'report' || m.token !== run.token || !run.id || route.id !== run.id) return {};
+  // A course being removed can still have a queued hello from its old document.
+  if (!run.id || route.id !== run.id) return {};
+  if (m.type !== 'hello' && (m.type !== 'report' || m.token !== run.token)) return {};
   const data = await load(run.account);
+  const rule = Portal.exclusions(data)[run.id];
+  if (rule?.course) {
+    await chrome.tabs.sendMessage(run.tab, { type: 'stop' }, { frameId: 0 }).catch(() => {});
+    await navigate(run, data);
+    return {};
+  }
+  if (m.type === 'hello')
+    return { token: run.token, includeDetails: run.includeDetails, ...selection(data, run.id) };
   const course = data.courses[run.id];
   if (route.type === 'detay' && m.courseDone) {
     markCourseDone(data, run.id);
@@ -312,7 +373,8 @@ async function handle(m, sender) {
     await navigate(run, data);
     return {};
   }
-  const ended = Array.isArray(m.ended) ? m.ended : m.ended ? [m.ended] : [];
+  const ended = (Array.isArray(m.ended) ? m.ended : m.ended ? [m.ended] : [])
+    .filter((key) => !rule?.lessons?.includes(key));
   let changed = false;
   if (m.lessons?.length || ended.length) {
     let rows = mergeLessons(course.lessons, m.lessons || [], ended);
@@ -323,15 +385,20 @@ async function handle(m, sender) {
     course.lessons = rows;
   }
   // The last video can end before the player releases a question or feedback dialog.
+  const selected = Portal.selectedLessons(course, rule);
+  const finished = course.lessons.length > 0 && selected.every((lesson) => lesson.done);
+  const excludedActive = rule?.lessons?.includes(m.active);
   if (typeof m.allowExit === 'boolean') {
-    const awaitingExit = complete(course) && !m.allowExit;
+    const awaitingExit = selected.length > 0 && finished && !m.allowExit && !excludedActive;
     if (!!course.awaitingExit !== awaitingExit) {
       course.awaitingExit = awaitingExit;
       changed = true;
     }
   }
   if (changed) await save(run.account, data);
-  if (complete(course) && m.allowExit) {
+  if (finished && (m.allowExit || excludedActive || !selected.length)) {
+    if (excludedActive || !selected.length)
+      await chrome.tabs.sendMessage(run.tab, { type: 'stop' }, { frameId: 0 }).catch(() => {});
     await navigate(run, data);
     return {};
   }
@@ -340,7 +407,7 @@ async function handle(m, sender) {
     Object.assign(run, { active: m.active, note: m.note, mediaPlaying });
     await session.set({ run });
   }
-  return { token: run.token, pending: course.lessons.filter((l) => !l.done).map((l) => l.key) };
+  return { token: run.token, ...selection(data, run.id) };
 }
 
 // Serialize popup commands and player reports even across asynchronous storage reads.

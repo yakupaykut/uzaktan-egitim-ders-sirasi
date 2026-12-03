@@ -62,14 +62,25 @@ const Portal = (() => {
     }
     return target.href;
   }
-  function nextCourse(data) {
-    return data.queue.find(
-      (id) =>
-        !data.skipped?.includes(id) &&
-        (data.courses[id].awaitingExit ||
-          !data.courses[id].lessons.length ||
-          data.courses[id].lessons.some((l) => !l.done)),
-    );
+  function exclusions(data) {
+    return data.exclusions?.[data.catalogUrl || 'default'] || {};
   }
-  return { origin, recommended, general, parse, firstPage, catalogUrl, nextPageUrl, nextCourse };
+  function selectedLessons(course, rule) {
+    if (rule?.course) return [];
+    return rule?.lessons?.length
+      ? course.lessons.filter((lesson) => !rule.lessons.includes(lesson.key))
+      : course.lessons;
+  }
+  function needsPlayback(course, rule) {
+    if (rule?.course) return false;
+    if (!course.lessons.length) return true;
+    return selectedLessons(course, rule).some((lesson) => !lesson.done || course.awaitingExit);
+  }
+  function nextCourse(data) {
+    const rules = exclusions(data);
+    return data.queue.find((id) =>
+      !data.skipped?.includes(id) && needsPlayback(data.courses[id], rules[id]));
+  }
+  return { origin, recommended, general, parse, firstPage, catalogUrl, nextPageUrl,
+    exclusions, selectedLessons, needsPlayback, nextCourse };
 })();

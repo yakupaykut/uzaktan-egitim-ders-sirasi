@@ -11,7 +11,7 @@ Masaüstünde **Chrome 120 veya üzeri** gerekir. Eklenti klasörü doğrudan ta
 3. **Paketlenmemiş öğe yükle** düğmesine basıp projenin içindeki **`eklenti/`** klasörünü seçin. Seçtiğiniz klasörün içinde `manifest.json` bulunmalıdır.
 4. Açık eğitim sekmesini bir kez yenileyin. Chrome’un uzantılar menüsünden **Ders Sırası** panelini açın.
 
-**Sürüm paketinden kurulum.** Elinizde `Ders-Sirasi-1.3.0.zip` varsa paketi çıkarın. Üçüncü adımda, doğrudan içinden çıkan `manifest.json` dosyasının bulunduğu klasörü seçin.
+**Sürüm paketinden kurulum.** Elinizde `Ders-Sirasi-1.4.0.zip` varsa paketi çıkarın. Üçüncü adımda, doğrudan içinden çıkan `manifest.json` dosyasının bulunduğu klasörü seçin.
 
 Güncelleme sırasında kayıtlarınızı korumak için yeni dosyaları kurulu eklentiyle aynı klasöre yerleştirin. İki bölüm arasında `chrome://extensions` sayfasında eklentiyi yeniden yükleyin, ardından eğitim sekmesini yenileyin. [Ayrıntılı kurulum kılavuzu](KURULUM.txt)
 
@@ -22,6 +22,12 @@ Güncelleme sırasında kayıtlarınızı korumak için yeni dosyaları kurulu e
 3. Ara vermek için **Sırayı durdur** düğmesine basın. Daha sonra aynı ders sekmesinde veya katalogda **Sıraya devam et** ile devam edin. Yarım kalan bir SCORM dersi kaldığınız yerden sürdürmeyi önerirse eklenti **Devam** seçeneğini kullanır.
 
 Bir eğitim sıraya yalnızca bir kez girer. Portalda sertifikası veya “Eğitime Tekrar Katıl” işareti bulunan eğitimler ile eklentide tamamlanan eğitimler yeni sıraya eklenmez. Katılım gerektiren eğitimleri dahil etmek için paneldeki kutu varsayılan olarak işaretlidir. Durdurulan bir sırada bağlantıyı değiştirip başlattığınızda yeni listenin sırası oluşturulur. Önceki bölüm kayıtlarınız korunur.
+
+## Sıradan eğitim veya video çıkarma
+
+Panelde **Eğitim sırası** altında eğitim adının yanındaki **Çıkar** düğmesi eğitimin tamamını sıradan çıkarır. Tek bir videoyu veya SCORM slaytını çıkarmak için eğitim adını açıp ilgili bölümün yanındaki **Çıkar** düğmesine basın. **Çıkarılanlar** filtresinden öğeyi **Geri ekle** ile eski sırasına alabilirsiniz.
+
+Sayaçlar sırada seçili bölümleri gösterir. İzleme geçmişiniz saklanır. Seçimler aynı portal hesabında ve aynı katalog yeniden tarandığında da geçerlidir. Oynatılan bölümü çıkarırsanız eklenti sıradaki seçili bölüme geçer. Portal sonraki bölümün kilidini henüz açmadıysa oynatma bekler. Önceki bölümü geri ekleyerek devam edebilirsiniz.
 
 ## İzleme durumu
 

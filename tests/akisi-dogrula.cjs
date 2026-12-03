@@ -639,6 +639,8 @@ async function main() {
     assert.deepEqual(catalogPages.slice(beforeRecommended), ['/Aioneri/size-ozel:1', '/Aioneri/size-ozel:2']);
     assert.deepEqual(errors, []);
     console.log('OK • program bağlantısı, kapsam ve filtreler, durdurup sürdürme, liste değiştirme ve varsayılan sıra');
+    await require('./siradan-cikarma.cjs')({ page: programTab, panel, silentWav });
+    assert.deepEqual(errors, []);
   } finally {
     await context.close();
   }
